@@ -271,6 +271,11 @@ pub struct EvalOutput {
     /// assign them to drive the camera). `None` when the value isn't a usable
     /// number/vector.
     pub viewport: Viewport,
+    /// Final top-level value of `$export_filename`: the base name (no
+    /// extension) the script wants for files exported from the apps. `None`
+    /// when unset or not a string. This is the raw script value, so whoever
+    /// writes the file must sanitize it first.
+    pub export_filename: Option<String>,
 }
 
 /// The `$vpr`/`$vpt`/`$vpd`/`$vpf` viewport variables after evaluation.
@@ -579,12 +584,26 @@ fn eval_program_impl(
         vpd: g.get("$vpd").and_then(Value::as_number),
         vpf: g.get("$vpf").and_then(Value::as_number),
     };
+    let export_filename = match g.get("$export_filename") {
+        Some(Value::Str(name)) => Some(name.clone()),
+        None | Some(Value::Undef) => None,
+        // Falling back in silence would look like the variable doesn't work.
+        Some(_) => {
+            interp.warnings.push(Warning {
+                message: "$export_filename must be a string; ignoring it (use str() to convert)"
+                    .to_string(),
+                span: None,
+            });
+            None
+        }
+    };
     Ok(EvalOutput {
         node,
         echoes: interp.echoes,
         warnings: interp.warnings,
         asserts_run: interp.asserts_run,
         viewport,
+        export_filename,
     })
 }
 
@@ -4859,6 +4878,35 @@ mod tests {
         let out = eval_program(&parse("cube(1);").unwrap()).unwrap();
         assert_eq!(out.viewport.vpd, Some(140.0));
         assert_eq!(out.viewport.vpt, Some([0.0, 0.0, 0.0]));
+    }
+
+    #[test]
+    fn export_filename_reports_the_final_value() {
+        let out = eval("w = 20; $export_filename = str(\"box_\", w, \"mm\"); cube(w);");
+        assert_eq!(out.export_filename.as_deref(), Some("box_20mm"));
+        assert!(out.warnings.is_empty());
+        // Unset, and explicitly undef: no name, nothing to warn about.
+        for src in ["cube(1);", "$export_filename = undef; cube(1);"] {
+            let out = eval(src);
+            assert_eq!(out.export_filename, None);
+            assert!(out.warnings.is_empty());
+        }
+    }
+
+    #[test]
+    fn export_filename_follows_customizer_overrides() {
+        let program = parse("w = 20; $export_filename = str(\"box_\", w); cube(w);").unwrap();
+        let overrides = [("w".to_string(), Value::Number(35.0))];
+        let out = eval_program_with_params(&program, &NullResolver, ".", &overrides).unwrap();
+        assert_eq!(out.export_filename.as_deref(), Some("box_35"));
+    }
+
+    #[test]
+    fn export_filename_warns_when_not_a_string() {
+        let out = eval("$export_filename = 42; cube(1);");
+        assert_eq!(out.export_filename, None);
+        assert_eq!(out.warnings.len(), 1);
+        assert!(out.warnings[0].message.contains("must be a string"));
     }
 
     #[test]

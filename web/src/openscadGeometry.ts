@@ -268,6 +268,8 @@ export function assembleOpenscadResponse(
     provenanceNormals: new Float32Array(0),
     provenance: "",
     viewport: "",
+    // This engine reports geometry and console output only, no variables.
+    exportFilename: "",
     // Geometry is exact (F6) either way, so exports use it directly (no re-render).
     preview: false,
   };

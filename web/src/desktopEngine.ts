@@ -59,6 +59,7 @@ interface NativeResult {
   provenanceNormals?: number[];
   provenance?: string;
   viewport: string;
+  exportFilename: string;
 }
 
 export class DesktopEngine {
@@ -162,6 +163,7 @@ export class DesktopEngine {
           provenanceNormals: new Float32Array(res.provenanceNormals ?? []),
           provenance: res.provenance ?? "",
           viewport: res.viewport,
+          exportFilename: res.exportFilename,
           preview,
         });
       })
@@ -194,6 +196,7 @@ export class DesktopEngine {
           provenanceNormals: new Float32Array(0),
           provenance: "",
           viewport: "",
+          exportFilename: "",
         });
       });
   }
@@ -558,7 +561,7 @@ export async function saveSourceAs(
 /** Save binary bytes (e.g. a captured PNG) via a native save dialog. */
 export async function saveImageNative(
   bytes: Uint8Array,
-  defaultName = "openrscad.png",
+  defaultName: string,
 ): Promise<void> {
   const { save } = await import("@tauri-apps/plugin-dialog");
   const { invoke } = await import("@tauri-apps/api/core");
@@ -609,11 +612,12 @@ export async function onFileChanged(
 export async function saveBytesNative(
   bytes: Uint8Array,
   format: string,
+  defaultName: string,
 ): Promise<void> {
   const { save } = await import("@tauri-apps/plugin-dialog");
   const { invoke } = await import("@tauri-apps/api/core");
   const path = await save({
-    defaultPath: `openrscad.${format}`,
+    defaultPath: defaultName,
     filters: [{ name: format.toUpperCase(), extensions: [format] }],
   });
   if (!path) return; // cancelled
@@ -655,6 +659,7 @@ export async function saveModelToPath(
 /** Native save via a Tauri save dialog + the `save_model` command. */
 export async function saveModelNative(
   format: NativeExportFmt,
+  defaultName: string,
   source: string,
   names: string[],
   values: string[],
@@ -665,7 +670,7 @@ export async function saveModelNative(
 ): Promise<void> {
   const { save } = await import("@tauri-apps/plugin-dialog");
   const path = await save({
-    defaultPath: `openrscad.${format}`,
+    defaultPath: defaultName,
     filters: [{ name: format.toUpperCase(), extensions: [format] }],
   });
   if (!path) return; // cancelled
@@ -695,10 +700,11 @@ export async function appsForExtension(extension: string): Promise<AppEntry[]> {
   return invoke<AppEntry[]>("list_apps_for_extension", { extension });
 }
 
-/** A fresh temp-file path for an export bound for "Open in <app>". */
-export async function tempExportPath(format: string): Promise<string> {
+/** A fresh temp-file path for an export bound for "Open in <app>". It ends in
+ *  `fileName`, because that is the name the other application shows. */
+export async function tempExportPath(fileName: string): Promise<string> {
   const { invoke } = await import("@tauri-apps/api/core");
-  return invoke<string>("temp_export_path", { format });
+  return invoke<string>("temp_export_path", { fileName });
 }
 
 /** Write already-built bytes to a known disk path (no dialog). */

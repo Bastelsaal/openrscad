@@ -80,14 +80,16 @@ CDN usage, and the full API.
   `#` highlight, and `%` background all render.
 - **Tune parameters visually** — annotated variables become a **customizer**
   panel (sliders, dropdowns, checkboxes, vectors), and named **parameter sets**
-  save/load presets (compatible with OpenSCAD's `.json` files).
+  save/load presets (compatible with OpenSCAD's `.json` files). A filter field
+  narrows long parameter and object lists.
 - **Build multi-file projects** — a tab bar for several files; `include`/`use`
   resolve in-browser, and libraries like **BOSL2** are fetched on demand.
 - **Animate** — `$t` playback plus frame export, with script-driven camera
   (`$vpr`/`$vpt`/`$vpd`/`$vpf`).
 - **Export real files** — 3D solids to **STL / OFF / OBJ / 3MF / AMF**, 2D
   profiles to **DXF / SVG**, and rendered **PNG** images (headless on the CLI,
-  no GPU required). `import()` reads meshes and 2D profiles back in.
+  no GPU required). `import()` reads meshes and 2D profiles back in. A script
+  can name its own export: `$export_filename = str("box_", width, "mm");`.
 - **Keep your work** — files, parameters, and the active tab autosave locally
   and restore on reload.
 
