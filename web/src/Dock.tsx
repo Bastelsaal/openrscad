@@ -2,8 +2,12 @@
 // then Model) — not exclusive tabs, because you read the Model numbers *while*
 // dragging a Parameter. When a script has no params the whole dock collapses to
 // a ~28px labelled spine so it stays discoverable without costing 288px.
-import type { ReactNode } from "react";
+//
+// A filter field pinned to the top narrows Parameters and Objects together:
+// long customizer schemas and part lists don't fit the column.
+import { useRef, useState, type ReactNode } from "react";
 import { CustomizerPanel } from "./CustomizerPanel";
+import { filterObjects, filterParams } from "./dockFilter";
 import type { Param, ParamValue } from "./customizer";
 import type { PreviewGroup, MeshInfo, Span } from "./viewer";
 import type { ObjectRow } from "./objectTree";
@@ -58,13 +62,64 @@ interface DockProps {
   onToggleModel: () => void;
 }
 
+/** The filter field. Escape clears the text first and only then reaches the
+ *  app-level handler (which un-isolates), so one press never does both. */
+function DockFilter({
+  query,
+  onChange,
+}: {
+  query: string;
+  onChange: (query: string) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <div className="dock-filter" role="search">
+      <input
+        ref={input}
+        type="search"
+        aria-label="Filter parameters and objects"
+        placeholder="Filter parameters, objects…"
+        autoComplete="off"
+        spellCheck={false}
+        value={query}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && query) {
+            e.preventDefault();
+            e.stopPropagation();
+            onChange("");
+          }
+        }}
+      />
+      {query && (
+        <button
+          type="button"
+          className="dock-filter-clear"
+          aria-label="Clear filter"
+          title="Clear filter (Esc)"
+          onClick={() => {
+            onChange("");
+            input.current?.focus();
+          }}
+        >
+          ×
+        </button>
+      )}
+    </div>
+  );
+}
+
 function Section({
   title,
+  count,
   open,
   onToggle,
   children,
 }: {
   title: string;
+  /** Shown beside the title while filtering, e.g. "3 / 12", so a collapsed
+   *  section still tells that it has matches. */
+  count?: string;
   open: boolean;
   onToggle: () => void;
   children: ReactNode;
@@ -78,6 +133,7 @@ function Section({
       >
         <span className="dock-caret">{open ? "▾" : "▸"}</span>
         <span className="dock-section-title">{title}</span>
+        {count && <span className="dock-section-count">{count}</span>}
       </button>
       {open && <div className="dock-section-body">{children}</div>}
     </section>
@@ -95,7 +151,16 @@ const cssColor = (c: [number, number, number, number]) =>
     c[2] * 255,
   )}, ${c[3]})`;
 
-function ObjectsPanel({ objects }: { objects: DockProps["objects"] }) {
+function ObjectsPanel({
+  objects,
+  rows,
+  query,
+}: {
+  objects: DockProps["objects"];
+  /** The rows left after filtering by `query`. */
+  rows: ObjectRow[];
+  query: string;
+}) {
   if (objects.unsupported) {
     return (
       <div className="dock-empty">
@@ -124,8 +189,11 @@ function ObjectsPanel({ objects }: { objects: DockProps["objects"] }) {
           </button>
         </div>
       )}
+      {rows.length === 0 && (
+        <div className="objects-empty">No objects match “{query}”.</div>
+      )}
       <ul className="objects-list">
-        {objects.rows.map((r) => {
+        {rows.map((r) => {
           const active = key(r.span) === selKey;
           const isLib = r.span[0] < 0;
           return (
@@ -228,6 +296,8 @@ function fmt(v: number): string {
 }
 
 export function Dock(props: DockProps) {
+  // Kept here, above the collapsed branch, so it survives a trip to the spine.
+  const [filter, setFilter] = useState("");
   if (props.collapsed) {
     return (
       <aside className="dock collapsed">
@@ -243,24 +313,37 @@ export function Dock(props: DockProps) {
     );
   }
   const hasParams = props.params.length > 0;
+  const query = filter.trim();
+  const params = filterParams(props.params, query);
+  const rows = filterObjects(props.objects.rows, query);
+  const count = (shown: number, total: number) =>
+    query && total > 0 ? `${shown} / ${total}` : undefined;
   return (
     <aside className="dock">
-      <button
-        className="dock-collapse"
-        onClick={props.onToggleCollapsed}
-        title="Collapse the dock to a spine"
-        aria-label="Collapse dock"
-      >
-        ⟩
-      </button>
+      <div className="dock-head">
+        <DockFilter query={filter} onChange={setFilter} />
+        <button
+          className="dock-collapse"
+          onClick={props.onToggleCollapsed}
+          title="Collapse the dock to a spine"
+          aria-label="Collapse dock"
+        >
+          ⟩
+        </button>
+      </div>
+      <div className="sr-only" role="status">
+        {query && `${params.length} parameters, ${rows.length} objects match`}
+      </div>
       <Section
         title="Parameters"
+        count={count(params.length, props.params.length)}
         open={props.paramsOpen}
         onToggle={props.onToggleParams}
       >
         {hasParams ? (
           <CustomizerPanel
-            params={props.params}
+            params={params}
+            query={query}
             overrides={props.overrides}
             onChange={props.onChange}
             onReset={props.onReset}
@@ -277,10 +360,11 @@ export function Dock(props: DockProps) {
       </Section>
       <Section
         title="Objects"
+        count={count(rows.length, props.objects.rows.length)}
         open={props.objectsOpen}
         onToggle={props.onToggleObjects}
       >
-        <ObjectsPanel objects={props.objects} />
+        <ObjectsPanel objects={props.objects} rows={rows} query={query} />
       </Section>
       <Section
         title="Model"

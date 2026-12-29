@@ -80,7 +80,8 @@ CDN usage, and the full API.
   `#` highlight, and `%` background all render.
 - **Tune parameters visually** — annotated variables become a **customizer**
   panel (sliders, dropdowns, checkboxes, vectors), and named **parameter sets**
-  save/load presets (compatible with OpenSCAD's `.json` files).
+  save/load presets (compatible with OpenSCAD's `.json` files). A filter field
+  narrows long parameter and object lists.
 - **Build multi-file projects** — a tab bar for several files; `include`/`use`
   resolve in-browser, and libraries like **BOSL2** are fetched on demand.
 - **Animate** — `$t` playback plus frame export, with script-driven camera

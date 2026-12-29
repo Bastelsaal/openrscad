@@ -5,7 +5,10 @@ import type { Param, ParamValue } from "./customizer";
 import { Popover, PopoverAction } from "./Popover";
 
 interface Props {
+  /** The parameters to show, already narrowed by the dock's filter. */
   params: Param[];
+  /** The active filter text, for the no-match message ("" when not filtering). */
+  query: string;
   /** User-set overrides (only touched params appear here). */
   overrides: Record<string, ParamValue>;
   onChange: (name: string, value: ParamValue) => void;
@@ -21,6 +24,7 @@ interface Props {
 
 export function CustomizerPanel({
   params,
+  query,
   overrides,
   onChange,
   onReset,
@@ -33,7 +37,6 @@ export function CustomizerPanel({
 }: Props) {
   const [selected, setSelected] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
-  if (params.length === 0) return null;
 
   // Group params in first-seen order.
   const groups: { name: string; items: Param[] }[] = [];
@@ -121,6 +124,9 @@ export function CustomizerPanel({
         />
       </div>
       <div className="params-body">
+        {params.length === 0 && (
+          <div className="params-empty">No parameters match “{query}”.</div>
+        )}
         {groups.map((g) => (
           <fieldset className="param-group" key={g.name || "_global"}>
             {g.name && <legend>{g.name}</legend>}

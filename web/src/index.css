@@ -862,18 +862,71 @@ body {
   white-space: nowrap;
 }
 
-/* Collapse-to-spine affordance, top-right of the expanded dock. */
-.dock-collapse {
+/* Dock header: the filter field plus the collapse-to-spine affordance. Sticky,
+   so both stay reachable while a long parameter list scrolls beneath it. */
+.dock-head {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-overlay);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-6);
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+.dock-filter {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.dock-filter input {
+  width: 100%;
+  height: 30px;
+  box-sizing: border-box;
+  padding: 0 28px 0 var(--space-4);
+  font-size: var(--text-sm);
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+}
+.dock-filter input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+/* We draw our own clear button: the native one is WebKit-only and unlabelled. */
+.dock-filter input::-webkit-search-cancel-button {
+  display: none;
+}
+.dock-filter-clear {
   position: absolute;
-  top: var(--space-2);
-  right: var(--space-2);
-  z-index: var(--z-base);
+  top: 0;
+  right: 0;
+  width: 28px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-lg);
+  line-height: 1;
+  cursor: pointer;
+}
+.dock-filter-clear:hover {
+  color: var(--text);
+}
+.dock-collapse {
+  flex: none;
+  width: 24px;
+  height: 30px;
+  padding: 0;
   border: 0;
   background: transparent;
   color: var(--muted);
   cursor: pointer;
   font-size: var(--text-sm);
-  padding: 0 var(--space-1);
 }
 .dock-collapse:hover {
   color: var(--text);
@@ -904,6 +957,11 @@ body {
 .dock-caret {
   font-size: 9px;
   width: 10px;
+}
+.dock-section-count {
+  margin-left: auto;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 .dock-section-body {
   padding-bottom: var(--space-4);
@@ -940,6 +998,17 @@ body {
   font-size: var(--text-xs);
   padding: 2px var(--space-3);
   cursor: pointer;
+}
+.objects-empty,
+.params-empty {
+  padding: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+/* .params-body is inset further than .objects; line the two messages up. */
+.params-empty {
+  padding-inline: 2px;
 }
 .objects-list {
   list-style: none;
