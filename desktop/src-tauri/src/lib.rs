@@ -1285,6 +1285,12 @@ fn build_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::
         .build()
 }
 
+/// The bundled config, assets, and capabilities. Generic over the runtime so the
+/// tests can load the same capabilities into Tauri's mock runtime.
+fn app_context<R: tauri::Runtime>() -> tauri::Context<R> {
+    tauri::generate_context!()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default()
@@ -1335,7 +1341,7 @@ pub fn run() {
             engine_version,
             list_fonts
         ])
-        .build(tauri::generate_context!())
+        .build(app_context())
         .expect("error while building OpenRSCAD desktop");
 
     app.run(|_app_handle, _event| {
@@ -1363,6 +1369,34 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn topbar_may_drag_and_zoom_the_window() {
+        // The macOS title bar is an overlay, so the web topbar is the only drag
+        // surface. Tauri's drag-region script turns a press into these two
+        // calls and drops a refusal silently, leaving a window that won't move.
+        let app = tauri::test::mock_builder()
+            .build(app_context())
+            .expect("mock app");
+        let config = app.config().app.windows[0].clone();
+        let window = tauri::WebviewWindowBuilder::from_config(&app, &config)
+            .and_then(|w| w.build())
+            .expect("main window");
+        for cmd in ["start_dragging", "internal_toggle_maximize"] {
+            let request = tauri::webview::InvokeRequest {
+                cmd: format!("plugin:window|{cmd}"),
+                callback: tauri::ipc::CallbackFn(0),
+                error: tauri::ipc::CallbackFn(1),
+                url: window.url().expect("window url"),
+                body: Default::default(),
+                headers: Default::default(),
+                invoke_key: tauri::test::INVOKE_KEY.to_string(),
+            };
+            if let Err(e) = tauri::test::get_ipc_response(&window, request) {
+                panic!("{cmd} was refused: {e}");
+            }
+        }
+    }
 
     #[test]
     fn temp_export_path_keeps_the_name_and_stays_in_its_own_directory() {
