@@ -47,6 +47,10 @@ export interface RenderOutput {
   provenance: { positions: Float32Array; normals: Float32Array; groups: string };
   /** `$vp*` viewport variables as JSON, or "" when the source has no `$vp`. */
   viewport: string;
+  /** The base name (no extension) the script chose for exported files via
+   *  `$export_filename`, or "" when unset. Raw script input: sanitize it before
+   *  using it as a file name. */
+  exportFilename: string;
 }
 
 export interface RenderOptions {
@@ -80,6 +84,7 @@ interface RawResult {
   provenance_normals: Float32Array;
   provenance: string;
   viewport: string;
+  export_filename: string;
   free(): void;
 }
 
@@ -152,6 +157,7 @@ export function makeApi(engine: RawEngine, ensureReady: () => Promise<void>) {
           groups: r.provenance,
         },
         viewport: r.viewport,
+        exportFilename: r.export_filename,
       };
     } finally {
       r.free();

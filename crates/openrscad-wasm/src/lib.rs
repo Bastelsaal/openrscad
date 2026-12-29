@@ -70,6 +70,8 @@ pub struct RenderResult {
     provenance: String,
     /// `$vp*` viewport variables as JSON (only when the source references `$vp`).
     viewport: String,
+    /// The script's `$export_filename` (raw, no extension), or empty when unset.
+    export_filename: String,
     triangle_count: u32,
     vertex_count: u32,
     volume: f64,
@@ -173,6 +175,14 @@ impl RenderResult {
         self.viewport.clone()
     }
 
+    /// The base name (no extension) the script chose for exported files by
+    /// assigning `$export_filename`, or empty when it didn't. Raw script input:
+    /// sanitize it before using it as a file name.
+    #[wasm_bindgen(getter)]
+    pub fn export_filename(&self) -> String {
+        self.export_filename.clone()
+    }
+
     #[wasm_bindgen(getter)]
     pub fn triangle_count(&self) -> u32 {
         self.triangle_count
@@ -217,6 +227,7 @@ impl RenderResult {
             provenance_normals: Vec::new(),
             provenance: String::new(),
             viewport: String::new(),
+            export_filename: String::new(),
             triangle_count: 0,
             vertex_count: 0,
             volume: 0.0,
@@ -672,6 +683,7 @@ fn render_impl(
         provenance_normals,
         provenance,
         viewport,
+        export_filename: eval.export_filename.unwrap_or_default(),
     }
 }
 
@@ -942,6 +954,16 @@ v = [1, 2, 3];
         assert!(json.contains(r#""kind":"text","maxLength":8"#));
         assert!(json
             .contains(r#""type":"vector","value":[1,2,3],"control":{"kind":"vector","length":3}"#));
+    }
+
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test)]
+    fn export_filename_reaches_the_result() {
+        let src = "w = 2;\n$export_filename = str(\"box_\", w);\ncube(w);";
+        let named = render_with_params(src, vec!["w".to_string()], vec!["7".to_string()]);
+        assert_eq!(named.export_filename(), "box_7");
+        // Unset is an empty string, so the frontend falls back to its default.
+        assert_eq!(render("cube(1);").export_filename(), "");
     }
 
     #[cfg_attr(not(target_arch = "wasm32"), test)]

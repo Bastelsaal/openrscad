@@ -95,6 +95,8 @@ struct RenderResult {
     provenance: String,
     /// `$vp*` viewport variables as JSON (only when the source references `$vp`).
     viewport: String,
+    /// The script's `$export_filename` (raw, no extension), or empty when unset.
+    export_filename: String,
 }
 
 /// An engine error plus the structured diagnostic (with source span, if any) the
@@ -470,6 +472,7 @@ fn render(
                     provenance_normals,
                     provenance,
                     viewport,
+                    export_filename: out.export_filename.unwrap_or_default(),
                 }
             }
             Err(e) => RenderResult {
@@ -861,13 +864,19 @@ fn open_path_with(path: String, app: String) -> Result<(), String> {
 /// per-launch counter keeps names distinct so a file an app still has open is
 /// never clobbered by the next export.
 #[tauri::command]
-fn temp_export_path(format: String) -> String {
+fn temp_export_path(file_name: String) -> Result<String, String> {
     static SEQ: AtomicU64 = AtomicU64::new(0);
     let n = SEQ.fetch_add(1, Ordering::Relaxed);
-    let ext = format.trim().trim_start_matches('.');
+    // The frontend already sanitizes the name; keeping only the last component
+    // guarantees here, too, that it can't point outside our own directory.
+    let name = std::path::Path::new(&file_name)
+        .file_name()
+        .ok_or_else(|| format!("invalid export file name: {file_name}"))?;
     let mut path = std::env::temp_dir();
-    path.push(format!("openrscad-export-{}-{n}.{ext}", std::process::id()));
-    path.to_string_lossy().into_owned()
+    path.push(format!("openrscad-export-{}-{n}", std::process::id()));
+    std::fs::create_dir_all(&path).map_err(|e| e.to_string())?;
+    path.push(name);
+    Ok(path.to_string_lossy().into_owned())
 }
 
 /// Watch a set of project files (every tab with a disk path) for external edits.
@@ -1354,6 +1363,25 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn temp_export_path_keeps_the_name_and_stays_in_its_own_directory() {
+        let first = temp_export_path("box_20mm.stl".into()).unwrap();
+        let second = temp_export_path("box_20mm.stl".into()).unwrap();
+        assert_ne!(first, second, "an open export must never be overwritten");
+        for p in [&first, &second] {
+            let p = std::path::Path::new(p);
+            assert_eq!(p.file_name().unwrap(), "box_20mm.stl");
+            assert!(p.parent().unwrap().is_dir());
+            std::fs::remove_dir(p.parent().unwrap()).unwrap();
+        }
+        // Path components in the name are dropped, and a bare ".." is refused.
+        let escaped = temp_export_path("../../evil.stl".into()).unwrap();
+        let dir = std::path::Path::new(&escaped).parent().unwrap();
+        assert!(dir.starts_with(std::env::temp_dir()) && !escaped.contains(".."));
+        std::fs::remove_dir(dir).unwrap();
+        assert!(temp_export_path("..".into()).is_err());
+    }
 
     #[test]
     fn engine_error_carries_span_for_parse_only() {

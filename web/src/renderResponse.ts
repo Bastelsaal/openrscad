@@ -35,6 +35,7 @@ export function blankResponse(
     provenanceNormals: new Float32Array(0),
     provenance: "",
     viewport: "",
+    exportFilename: "",
     ...patch,
   };
 }

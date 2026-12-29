@@ -86,6 +86,9 @@ export interface RenderResponse {
   provenance: string;
   /** `$vp*` viewport variables as JSON, or "" when the source has no `$vp`. */
   viewport: string;
+  /** The script's `$export_filename`, or "" when unset. Raw script input: pass
+   *  it through `exportFileName` before use. */
+  exportFilename: string;
   /** True when the mesh came from the fast, non-watertight preview path — so the
    *  UI can flag stats as approximate and exports re-render exact. */
   preview?: boolean;
@@ -177,6 +180,7 @@ self.onmessage = async (e: MessageEvent<RenderRequest>) => {
       provenanceNormals: new Float32Array(0),
       provenance: "",
       viewport: "",
+      exportFilename: "",
     } satisfies RenderResponse);
     return;
   }
@@ -212,6 +216,7 @@ self.onmessage = async (e: MessageEvent<RenderRequest>) => {
     provenanceNormals,
     provenance: res.provenance,
     viewport: res.viewport,
+    exportFilename: res.export_filename,
     preview: preview ?? false,
   };
   res.free();

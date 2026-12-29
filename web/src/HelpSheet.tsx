@@ -31,6 +31,10 @@ const TIPS: [string, string][] = [
     "Read $vpr / $vpt / $vpd / $vpf in your script to drive the camera from code; the live camera is fed back in.",
   ],
   [
+    "Export file name",
+    'Set $export_filename = str("box_", width, "mm"); in your script to name the exported file. The extension follows the format.',
+  ],
+  [
     "BOSL2",
     "include <BOSL2/std.scad> auto-fetches the library from a CDN on first use — no install.",
   ],

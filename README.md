@@ -88,7 +88,8 @@ CDN usage, and the full API.
   (`$vpr`/`$vpt`/`$vpd`/`$vpf`).
 - **Export real files** — 3D solids to **STL / OFF / OBJ / 3MF / AMF**, 2D
   profiles to **DXF / SVG**, and rendered **PNG** images (headless on the CLI,
-  no GPU required). `import()` reads meshes and 2D profiles back in.
+  no GPU required). `import()` reads meshes and 2D profiles back in. A script
+  can name its own export: `$export_filename = str("box_", width, "mm");`.
 - **Keep your work** — files, parameters, and the active tab autosave locally
   and restore on reload.
 

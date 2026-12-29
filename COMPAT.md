@@ -122,6 +122,17 @@ difference, with the observed OpenSCAD and OpenRSCAD numbers for each.
   echo(rands(0, 1, 3, seed=42)); // reproducible, but not OpenSCAD's values
   ```
 
+- **`$export_filename` names the exported file.** Assigning a string to it at the
+  top level sets the base name the web and desktop apps use for exports; the
+  extension follows the chosen format. OpenSCAD has no such variable and ignores
+  the assignment, so the script still runs there unchanged. A value that isn't a
+  string is ignored with a warning. The CLI is unaffected: `-o` names the file.
+
+  ```scad
+  width = 20;
+  $export_filename = str("box_", width, "mm");   // box_20mm.stl here, no effect upstream
+  ```
+
 ## CLI workflow divergences
 
 These concern the `openrscad` command-line surface (Track G, batch 1), not

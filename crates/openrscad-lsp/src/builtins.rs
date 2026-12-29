@@ -422,4 +422,10 @@ pub static BUILTINS: &[Builtin] = &[
     b!("$vpt", function, "$vpt", "Viewport translation `[x,y,z]`."),
     b!("$vpd", function, "$vpd", "Viewport camera distance."),
     b!("$vpf", function, "$vpf", "Viewport field of view."),
+    b!(
+        "$export_filename",
+        function,
+        "$export_filename",
+        "Base name for files exported from the app, without extension."
+    ),
 ];

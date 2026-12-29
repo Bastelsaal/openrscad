@@ -497,4 +497,10 @@ export const BUILTINS: Builtin[] = [
     signature: "$vpf",
     doc: "Viewport field of view.",
   },
+  {
+    name: "$export_filename",
+    isModule: false,
+    signature: "$export_filename",
+    doc: "Base name for files exported from the app, without extension.",
+  },
 ];

@@ -131,6 +131,7 @@ import {
 import { useUpdater } from "./checkForUpdates";
 import { UpdateBanner } from "./UpdateBanner";
 import { pickDownloadUrl } from "./downloads";
+import { exportFileName } from "./exportFilename";
 
 const TAURI = isTauri();
 
@@ -343,6 +344,8 @@ export function App() {
   const engineDirRef = useRef(".");
   const viewRef = useRef<EditorView | null>(null);
   const lastPositions = useRef<Float32Array>(new Float32Array(0));
+  // The script's raw `$export_filename` from that same render ("" when unset).
+  const exportFilenameRef = useRef("");
   // Preview color channel from the last render, for colored 3MF export.
   const lastPreview = useRef<{
     positions: Float32Array;
@@ -1881,6 +1884,7 @@ export function App() {
     // ---- side effects (refs + imperative viewer APIs only, never state) ----
     if (r.ok) {
       lastPositions.current = r.positions;
+      exportFilenameRef.current = r.exportFilename;
       // Colored preview groups (present only when the model uses color/`#`/`%`).
       let groups: PreviewGroup[] = [];
       if (r.groups) {
@@ -2116,13 +2120,17 @@ export function App() {
     if (!viewer) return;
     try {
       const blob = await viewer.capturePng();
+      const fileName = exportFileName(exportFilenameRef.current, "png");
       if (TAURI) {
-        await saveImageNative(new Uint8Array(await blob.arrayBuffer()));
+        await saveImageNative(
+          new Uint8Array(await blob.arrayBuffer()),
+          fileName,
+        );
       } else {
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = "openrscad.png";
+        a.download = fileName;
         a.click();
         URL.revokeObjectURL(url);
       }
@@ -2144,6 +2152,9 @@ export function App() {
     const savedStep = stepRef.current;
     const pad = Math.max(5, String(n - 1).length);
     const frames: { name: string; data: Uint8Array }[] = [];
+    // Named after the model on screen: the frames' own renders below overwrite
+    // the ref, and a name built from $t would end up being the last frame's.
+    const fileName = exportFileName(exportFilenameRef.current, "zip", "frames");
     try {
       for (let i = 0; i < n; i++) {
         timeRef.current = i / n;
@@ -2159,7 +2170,7 @@ export function App() {
           data: new Uint8Array(await blob.arrayBuffer()),
         });
       }
-      downloadBlob(zipFiles(frames), "frames.zip");
+      downloadBlob(zipFiles(frames), fileName);
     } catch (e) {
       setStatus((s) => ({ ...s, error: `frame export failed: ${String(e)}` }));
       setConsoleOpen(true);
@@ -2187,20 +2198,22 @@ export function App() {
     const binLibs = libs.filter((f) => f.bytes != null);
     const binNames = binLibs.map((f) => f.name);
     const binData = binLibs.map((f) => f.bytes as string);
+    // Taken before any await, so a render landing meanwhile can't rename it.
+    const fileName = exportFileName(exportFilenameRef.current, format);
 
     // Deliver client-built bytes: to a chosen app (write a temp file, then open
     // it), to a native save dialog on desktop, or an anchor download in the
     // browser. Used by the wasm-engine export paths below (the native engine has
     // its own `save_model` re-render path).
-    const saveExport = async (data: Uint8Array, ext: string) => {
+    const saveExport = async (data: Uint8Array) => {
       if (openWith) {
-        const path = await tempExportPath(ext);
+        const path = await tempExportPath(fileName);
         await writeBytesToPath(path, data);
         await openPathWith(path, openWith.path);
       } else if (TAURI) {
-        await saveBytesNative(data, ext);
+        await saveBytesNative(data, format, fileName);
       } else {
-        downloadBlob(data, `openrscad.${ext}`);
+        downloadBlob(data, fileName);
       }
     };
 
@@ -2213,7 +2226,7 @@ export function App() {
       // chosen app via a temp file, or write it through a save dialog.
       try {
         if (openWith) {
-          const path = await tempExportPath(format);
+          const path = await tempExportPath(fileName);
           await saveModelToPath(
             path,
             format,
@@ -2229,6 +2242,7 @@ export function App() {
         } else {
           await saveModelNative(
             format,
+            fileName,
             fs[0].content,
             names,
             values,
@@ -2266,7 +2280,7 @@ export function App() {
           fontBlobs,
           format,
         });
-        await saveExport(new TextEncoder().encode(text), format);
+        await saveExport(new TextEncoder().encode(text));
       } catch (err) {
         setStatus((s) => ({ ...s, error: `export failed: ${String(err)}` }));
         setConsoleOpen(true);
@@ -2312,7 +2326,7 @@ export function App() {
           exportable.length > 0
             ? build3MFColored(positions, exportable)
             : build3MF(pos);
-        await saveExport(data, "3mf");
+        await saveExport(data);
         return;
       }
       const data =
@@ -2323,7 +2337,7 @@ export function App() {
             : format === "amf"
               ? buildAMF(pos)
               : buildBinarySTL(pos);
-      await saveExport(data, format);
+      await saveExport(data);
     } catch (err) {
       setStatus((s) => ({ ...s, error: `export failed: ${String(err)}` }));
       setConsoleOpen(true);
